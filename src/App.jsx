@@ -5,6 +5,7 @@ import Player from './components/Player';
 import SplashScreen from './components/SplashScreen';
 import Firefly from './components/Firefly';
 import { parseM3U } from './utils/m3uParser';
+import { keepPlayableStreams } from './utils/streamCheck';
 import useSpatialNavigation from './hooks/useSpatialNavigation';
 import { Play, Star } from 'lucide-react';
 import Tilt from 'react-parallax-tilt';
@@ -150,6 +151,7 @@ function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [contentType, setContentType] = useState('all'); // 'all', 'live'
   const [hoveredLogo, setHoveredLogo] = useState(null);
+  const [checkingLive, setCheckingLive] = useState(false);
   const [watchHistory, setWatchHistory] = useState(() => {
     const saved = localStorage.getItem('shb_watch_history');
     return saved ? JSON.parse(saved) : [];
@@ -170,18 +172,14 @@ function App() {
   }, [favorites]);
 
   useEffect(() => {
-    // Fetch and parse the IPTV playlist
+    let cancelled = false;
+
+    // Fetch and parse the IPTV playlist, then keep only streams this browser can play.
     const loadChannels = async () => {
       const data = await parseM3U('https://iptv-org.github.io/iptv/categories/kids.m3u');
+      if (cancelled) return;
 
       const youtubePlaylists = [
-        {
-          id: 'yt-tf-prime',
-          name: 'Transformers Prime | The Complete Series',
-          logo: 'transformers-logo.png',
-          category: 'YouTube Series',
-          url: 'https://www.youtube.com/embed/videoseries?list=PL7VEq3tXc6hsvHKfzdknf8GViPEr5JW5W&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
-        },
         {
           id: 'yt-mickey',
           name: 'Mickey Mouse Shorts',
@@ -205,10 +203,17 @@ function App() {
         },
         {
           id: 'yt-beyblade',
-          name: 'BEYBLADE METAL FUSION',
+          name: 'BEYBLADE',
           logo: 'beyblade-metal-logo.png',
           category: 'YouTube Series',
-          url: 'https://www.youtube.com/embed/videoseries?list=PLiih4uqcEp-37ddXx6No4SOBmTt4_HA9-&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLfX0BhjZoHNkPWPqBI6-TjUf2sMOJRUWu&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-beyblade-x',
+          name: 'BEYBLADE X',
+          logo: 'beyblade-x-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLfX0BhjZoHNlzLJSi0-CPYQXfV_JPWPUh&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-avengers',
@@ -216,20 +221,6 @@ function App() {
           logo: 'Avengers-assemble-logo.png',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/videoseries?list=PLr_UAhQSlwSViOALgwdo7lLcl9n5Kp69Y&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
-        },
-        {
-          id: 'yt-pokemon',
-          name: 'Pokemon The Series',
-          logo: 'pokemon-the-series-logo.png',
-          category: 'YouTube Series',
-          url: 'https://www.youtube.com/embed/videoseries?list=PLbZxdQd9WcS1uKICOgIvHBAjRyJsAtZgr&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
-        },
-        {
-          id: 'yt-bandbudh',
-          name: 'Bandbudh And Budbak',
-          logo: 'bandbudh-logo.png',
-          category: 'YouTube Series',
-          url: 'https://www.youtube.com/embed/videoseries?list=PL-4vjtQdv9wMY8NiZIN28O3xE8XDS3iyh&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-junglebook',
@@ -246,13 +237,6 @@ function App() {
           url: 'https://www.youtube.com/embed/videoseries?list=PLkiXH7NXzBmF_XbuEz7TmYLMYhKuJ3TVe&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
-          id: 'yt-malgudi',
-          name: 'Malgudi Days',
-          logo: 'malgudi-days-logo.png',
-          category: 'YouTube Series',
-          url: 'https://www.youtube.com/embed/videoseries?list=PL_c7L8RcICKpLCrTT_ZlyBlooup2aHBjT&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
-        },
-        {
           id: 'yt-gravityfalls',
           name: 'Gravity Falls',
           logo: 'gravity-falls-logo.png',
@@ -263,8 +247,8 @@ function App() {
           id: 'yt-gooftroop',
           name: 'Goof Troop',
           logo: 'goof-troop-logo.png',
-          category: 'YouTube Live',
-          url: 'https://www.youtube.com/embed/1mLPTfLwm-M?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLv042z7GzQ6uVDI5O6mjYNup985n97Dm0&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-tomjerry',
@@ -277,22 +261,22 @@ function App() {
           id: 'yt-avengers-assemble',
           name: "Marvel's Avengers Assemble",
           logo: 'avengers-assemble-vid-logo.png',
-          category: 'YouTube Live',
-          url: 'https://www.youtube.com/embed/13GZtHqYrLY?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLNw_hEO5pK1rtEaKo3UEXueCZ3ODbnjap&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-winnie-pooh-adv',
           name: 'The New Adventures of Winnie the Pooh',
           logo: 'winnie-pooh-adv-logo.png',
           category: 'YouTube Live',
-          url: 'https://www.youtube.com/embed/URXBh2PRp0o?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          url: 'https://www.youtube.com/embed/Yt5I8Fd91NQ?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-regularshow',
           name: 'Regular Show',
           logo: 'regular-show-logo.png',
-          category: 'YouTube Live',
-          url: 'https://www.youtube.com/embed/aPGvK6tJMXk?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLTQesLu3nTxsDo01ZXTZhx4Gv3WcFjvcS&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-bigcitygreens',
@@ -324,10 +308,10 @@ function App() {
         },
         {
           id: 'yt-ducktales',
-          name: 'Duck tales 1987',
+          name: 'DuckTales',
           logo: 'duck-tales-logo.png',
-          category: 'YouTube Live',
-          url: 'https://www.youtube.com/embed/XD50huu0M24?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLiv1IUQDVSNIvj9GuxvNjUb66FsQPViGX&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-tangled',
@@ -349,13 +333,51 @@ function App() {
           logo: 'ben-and-holly-logo.png',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/videoseries?list=PL6um4JyGrH5rGBeDWAyvIURc777RwP-xf&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-phineas',
+          name: 'Phineas and Ferb',
+          logo: 'phineas-ferb-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLg6R6yXKSLYB7kxBoElpG5rSgThsWdrzr&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-bheem',
+          name: 'Chhota Bheem',
+          logo: 'chhota-bheem-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PL0rMr_qVm_FI26GmFzX3Ri6UGIcRw9JjX&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-ben10',
+          name: 'Ben 10',
+          logo: 'ben-10-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/G41y4cjCwCA?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-krishna',
+          name: 'Krishna Balram',
+          logo: 'krishna-balram-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/FaaJ4zkFjk8?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         }
       ];
 
-      setChannels([...youtubePlaylists, ...data]);
+      setChannels(youtubePlaylists);
       setLoading(false);
+      setCheckingLive(true);
+
+      await keepPlayableStreams(data, (playable) => {
+        if (!cancelled) setChannels([...youtubePlaylists, ...playable]);
+      });
+
+      if (!cancelled) setCheckingLive(false);
     };
     loadChannels();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -391,6 +413,11 @@ function App() {
               <Player streamUrl={selectedChannel.url} onBack={() => setSelectedChannel(null)} />
             ) : (
               <>
+                {checkingLive && (
+                  <p style={{ textAlign: 'center', color: '#b7f4ff', margin: '12px 0 0', fontWeight: 700 }}>
+                    Checking which live channels are on...
+                  </p>
+                )}
                 <ContinueWatching history={watchHistory} onSelectChannel={handleSelectChannel} />
                 <ChannelGrid
                   channels={channels}

@@ -7,6 +7,7 @@ const Player = ({ streamUrl, onBack }) => {
     const wrapperRef = useRef(null);
     const controlsTimerRef = useRef(null);
     const [isBuffering, setIsBuffering] = useState(true);
+    const [playbackError, setPlaybackError] = useState(false);
     const [showControls, setShowControls] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -87,23 +88,26 @@ const Player = ({ streamUrl, onBack }) => {
                     video.play().catch(e => console.log('Playback failed:', e));
                 });
 
+                let triedRecovery = false;
                 // Add robust error handling to attempt recovery from blank screens/stalls
                 hls.on(Hls.Events.ERROR, (event, data) => {
                     if (data.fatal) {
-                        switch (data.type) {
-                            case Hls.ErrorTypes.NETWORK_ERROR:
-                                console.warn('Network error, trying to recover...', data);
-                                hls.startLoad();
-                                break;
-                            case Hls.ErrorTypes.MEDIA_ERROR:
-                                console.warn('Media error (often causes black screens), trying to recover...', data);
-                                hls.recoverMediaError();
-                                break;
-                            default:
-                                console.error('Fatal unrecoverable HLS error:', data);
-                                hls.destroy();
-                                break;
+                        if (!triedRecovery && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                            triedRecovery = true;
+                            console.warn('Network error, trying to recover...', data);
+                            hls.startLoad();
+                            return;
                         }
+                        if (!triedRecovery && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                            triedRecovery = true;
+                            console.warn('Media error (often causes black screens), trying to recover...', data);
+                            hls.recoverMediaError();
+                            return;
+                        }
+                        console.error('Fatal unrecoverable HLS error:', data);
+                        setPlaybackError(true);
+                        setIsBuffering(false);
+                        hls.destroy();
                     }
                 });
             }
@@ -203,7 +207,13 @@ const Player = ({ streamUrl, onBack }) => {
                 />
             ) : null}
 
-            {!isYouTube && (isBuffering || !streamUrl) && (
+            {!isYouTube && playbackError && (
+                <div className="loading-overlay">
+                    <div className="loading-text">This channel is offline. Go back and pick another.</div>
+                </div>
+            )}
+
+            {!isYouTube && !playbackError && (isBuffering || !streamUrl) && (
                 <div className="loading-overlay">
                     <div className="spinner"></div>
                     <div className="loading-text">Tuning in...</div>
