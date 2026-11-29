@@ -24,6 +24,7 @@ const loadYouTubeIframeApi = () => {
 const withYouTubeJsApi = (url) => {
     try {
         const parsed = new URL(url);
+        parsed.searchParams.set('autoplay', '1');
         parsed.searchParams.set('enablejsapi', '1');
         parsed.searchParams.set('origin', window.location.origin);
         return parsed.toString();
@@ -40,6 +41,7 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
     const wrapperRef = useRef(null);
     const youtubeRef = useRef(null);
     const youtubePlayerRef = useRef(null);
+    const keyCatcherRef = useRef(null);
     const controlsTimerRef = useRef(null);
     const pointerRef = useRef(null);
     const [isBuffering, setIsBuffering] = useState(true);
@@ -228,6 +230,26 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
         return () => window.removeEventListener('keydown', handleKeyDown, true);
     }, [onBack, toggleFullscreen, exitKey, fullscreenKey]);
 
+    useEffect(() => {
+        if (!streamUrl?.includes('youtube.com/embed')) return undefined;
+        const keepKeysInApp = () => {
+            const catcher = keyCatcherRef.current;
+            const iframe = wrapperRef.current?.querySelector('iframe');
+            if (!catcher) return;
+            if (document.activeElement === iframe || document.activeElement !== catcher) {
+                iframe?.blur();
+                catcher.focus({ preventScroll: true });
+            }
+        };
+        keepKeysInApp();
+        window.addEventListener('blur', keepKeysInApp);
+        const timer = window.setInterval(keepKeysInApp, 400);
+        return () => {
+            window.removeEventListener('blur', keepKeysInApp);
+            window.clearInterval(timer);
+        };
+    }, [streamUrl]);
+
     const isYouTube = streamUrl?.includes('youtube.com/embed');
     const youtubeSrc = isYouTube ? withYouTubeJsApi(streamUrl) : '';
 
@@ -235,6 +257,7 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
         <div
             ref={wrapperRef}
             className="player-wrapper"
+            tabIndex={-1}
             onMouseLeave={() => {
                 pointerRef.current = null;
                 setShowControls(false);
@@ -270,22 +293,33 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
                     : <Maximize size={14} color="white" />}
             </button>
 
-            <div className="player-edge-zone player-edge-zone--left" onTouchStart={showControlsTemporarily} />
-            <div className="player-edge-zone player-edge-zone--right" onTouchStart={showControlsTemporarily} />
+            <div
+                className="player-edge-zone player-edge-zone--left"
+                onMouseEnter={() => setShowControls(true)}
+                onTouchStart={showControlsTemporarily}
+            />
+            <div
+                className="player-edge-zone player-edge-zone--right"
+                onMouseEnter={() => setShowControls(true)}
+                onTouchStart={showControlsTemporarily}
+            />
 
             {isYouTube ? (
-                <iframe
-                    ref={youtubeRef}
-                    width="100%"
-                    height="100%"
-                    src={youtubeSrc}
-                    title="YouTube video player"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; storage-access; fullscreen"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                    style={{ ...styles.video, pointerEvents: showControls ? 'auto' : 'none' }}
-                ></iframe>
+                <>
+                    <iframe
+                        ref={youtubeRef}
+                        width="100%"
+                        height="100%"
+                        src={youtubeSrc}
+                        title="YouTube video player"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                        style={styles.video}
+                    ></iframe>
+                    <div className="player-key-catcher" ref={keyCatcherRef} tabIndex={0} />
+                </>
             ) : streamUrl ? (
                 <video
                     ref={videoRef}

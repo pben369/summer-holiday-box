@@ -719,6 +719,7 @@
 
 /* ===== Player ===== */
 .player-wrapper {
+  outline: none;
   position: absolute;
   top: 10px;
   left: 10px;
@@ -784,14 +785,18 @@
   width: 70px;
   z-index: 102;
   background: transparent;
-  display: none;
+  display: block;
 }
 
 .player-edge-zone--left  { left: 0; }
 .player-edge-zone--right { right: 0; }
 
-@media (max-width: 768px) {
-  .player-edge-zone { display: block; }
+.player-key-catcher {
+  position: absolute;
+  inset: 0;
+  z-index: 101;
+  background: transparent;
+  outline: none;
 }
 
 /* ===================================================

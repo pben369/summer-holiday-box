@@ -9,7 +9,6 @@ import Firefly from './components/Firefly';
 import { parseM3U } from './utils/m3uParser';
 import { keepPlayableStreams, readPlayableCache, writePlayableCache } from './utils/streamCheck';
 import { keyLabel, readPlayerKeys, writePlayerKeys } from './utils/playerKeys';
-import { allowYouTubeAccount } from './utils/youtubeAccount';
 import useSpatialNavigation from './hooks/useSpatialNavigation';
 import { Play, Star } from 'lucide-react';
 import Tilt from 'react-parallax-tilt';
@@ -171,16 +170,13 @@ function App() {
   });
 
   const handleSelectChannel = (ch) => {
-    const open = () => {
-      setSelectedChannel(ch);
-      setWatchHistory(prev => {
-        const deduped = prev.filter(c => c.id !== ch.id);
-        const updated = [ch, ...deduped].slice(0, 5);
-        localStorage.setItem('shb_watch_history', JSON.stringify(updated));
-        return updated;
-      });
-    };
-    allowYouTubeAccount(ch.url).then(open);
+    setSelectedChannel(ch);
+    setWatchHistory(prev => {
+      const deduped = prev.filter(c => c.id !== ch.id);
+      const updated = [ch, ...deduped].slice(0, 5);
+      localStorage.setItem('shb_watch_history', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   useEffect(() => {
