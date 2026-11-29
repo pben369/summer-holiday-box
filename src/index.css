@@ -143,8 +143,13 @@ a:focus {
 
 .loading-text {
   margin-top: 20px;
-  font-size: 1.5rem;
+  max-width: 520px;
+  padding: 0 24px;
+  font-family: "Bubblegum Sans", system-ui, sans-serif;
+  font-size: 1.7rem;
   font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
   color: #fff;
   text-shadow: 0 0 15px var(--neon-blue);
   animation: pulse-glow 1.5s ease-in-out infinite;

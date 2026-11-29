@@ -15,9 +15,9 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                         boxShadow: contentType === 'live' ? '0 0 15px #FF3B30' : 'none'
                     }}
                     onClick={() => { setContentType('live'); setSearchQuery(''); }}
-                    title="Live (Red)"
+                    title="Shows that are on right now"
                 >
-                    Live
+                    On now
                 </button>
                 <button
                     className="glow-card focusable glow-green topbar-color-btn"
@@ -27,9 +27,9 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                         boxShadow: contentType === 'series' ? '0 0 15px #34C759' : 'none'
                     }}
                     onClick={() => { setContentType('series'); setSearchQuery(''); }}
-                    title="Series (Green)"
+                    title="Cartoon shows"
                 >
-                    Series
+                    Shows
                 </button>
                 <button
                     className="glow-card focusable glow-yellow topbar-color-btn"
@@ -40,9 +40,9 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                         boxShadow: contentType === 'all' ? '0 0 15px #FFCC00' : 'none'
                     }}
                     onClick={() => { setContentType('all'); setSearchQuery(''); }}
-                    title="Show All (Yellow)"
+                    title="Every show"
                 >
-                    Show All
+                    All
                 </button>
             </div>
 
@@ -54,7 +54,7 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                         borderColor: showSettings ? '#00e1ff' : 'rgba(255, 255, 255, 0.1)'
                     }}
                     onClick={onOpenSettings}
-                    title="Player key settings"
+                    title="Magic keys"
                 >
                     <Settings size={22} color={showSettings ? '#00e1ff' : 'white'} />
                 </button>
@@ -66,7 +66,7 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                         borderColor: showFavoritesOnly ? '#FFD700' : 'rgba(255, 255, 255, 0.1)'
                     }}
                     onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-                    title={showFavoritesOnly ? "Show All" : "Show Favorites"}
+                    title={showFavoritesOnly ? "Every show" : "Star shows"}
                 >
                     <Star
                         size={24}
@@ -78,9 +78,9 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
                 <div className="topbar-search glass-panel">
                     <input
                         type="text"
-                        placeholder="Search..."
+                        placeholder="Find a show"
                         className="topbar-search-input focusable"
-                        title="Search"
+                        title="Find a show"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />

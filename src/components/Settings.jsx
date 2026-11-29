@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { DEFAULT_PLAYER_KEYS, isBindableKey, keyLabel } from '../utils/playerKeys';
 
 const ROWS = [
-    { id: 'exit', title: 'Exit channel', hint: 'Leaves the video and returns to the list.' },
-    { id: 'fullscreen', title: 'Fullscreen', hint: 'Turns fullscreen on and off.' },
+    { id: 'exit', title: 'Go back', hint: 'This key leaves the show and brings back the list.' },
+    { id: 'fullscreen', title: 'Big screen', hint: 'This key makes the show fill the whole screen.' },
 ];
 
 const Settings = ({ keys, onChange, onBack }) => {
@@ -19,7 +19,7 @@ const Settings = ({ keys, onChange, onBack }) => {
 
             const other = listening === 'exit' ? 'fullscreen' : 'exit';
             if (event.code === keys[other]) {
-                setNotice('That key is already used for the other action.');
+                setNotice('Oops! That key is already busy. Try a different one.');
                 return;
             }
 
@@ -33,10 +33,10 @@ const Settings = ({ keys, onChange, onBack }) => {
 
     return (
         <section className="settings-page">
-            <h2 className="category-title" style={{ color: '#00e1ff' }}>Player keys</h2>
+            <h2 className="key-popup-title">Magic keys</h2>
             <p className="settings-lead">
-                The exit and fullscreen buttons still appear when you move the mouse.
-                Choose a key for each one. It is saved on this device.
+                The little buttons hide until you move the mouse.
+                Pick a key for each job. This tablet will remember.
             </p>
 
             {ROWS.map((row) => (
@@ -53,7 +53,7 @@ const Settings = ({ keys, onChange, onBack }) => {
                             setListening((current) => (current === row.id ? null : row.id));
                         }}
                     >
-                        {listening === row.id ? 'Press a key' : keyLabel(keys[row.id])}
+                        {listening === row.id ? 'Press your key' : keyLabel(keys[row.id])}
                     </button>
                 </div>
             ))}
@@ -62,7 +62,7 @@ const Settings = ({ keys, onChange, onBack }) => {
 
             <div className="settings-actions">
                 <button type="button" className="focusable settings-text-btn" onClick={onBack}>
-                    Back to channels
+                    Back to the shows
                 </button>
                 <button
                     type="button"
@@ -73,7 +73,7 @@ const Settings = ({ keys, onChange, onBack }) => {
                         setNotice('');
                     }}
                 >
-                    Reset to Esc and F
+                    Use Esc and F again
                 </button>
             </div>
         </section>

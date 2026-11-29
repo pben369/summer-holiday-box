@@ -1,18 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const SplashScreen = ({ onComplete }) => {
     const [fadeOut, setFadeOut] = useState(false);
+    const onCompleteRef = useRef(onComplete);
+    onCompleteRef.current = onComplete;
 
     useEffect(() => {
-        // Show splash for 2.5 seconds, then trigger fade out
-        const timer = setTimeout(() => {
+        let fadeTimer;
+        const showTimer = setTimeout(() => {
             setFadeOut(true);
-            // Wait for fade out animation to finish before calling onComplete
-            setTimeout(onComplete, 800);
+            fadeTimer = setTimeout(() => onCompleteRef.current(), 800);
         }, 2500);
 
-        return () => clearTimeout(timer);
-    }, [onComplete]);
+        return () => {
+            clearTimeout(showTimer);
+            clearTimeout(fadeTimer);
+        };
+    }, []);
 
     return (
         <div className={`splash-container ${fadeOut ? 'fade-out' : ''}`} style={{ opacity: fadeOut ? 0 : 1 }}>
@@ -28,6 +32,7 @@ const SplashScreen = ({ onComplete }) => {
             <div className="splash-logo-container">
                 <h1 className="splash-title">SUMMER HOLIDAY BOX</h1>
                 <p className="splash-subtitle">Magic Holiday Fun</p>
+                <p className="splash-version">Version 1.1</p>
                 <div className="splash-loader"></div>
             </div>
         </div>

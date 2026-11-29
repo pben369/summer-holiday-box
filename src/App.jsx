@@ -4,10 +4,12 @@ import Topbar from './components/Topbar';
 import Player from './components/Player';
 import Settings from './components/Settings';
 import SplashScreen from './components/SplashScreen';
+import KeyPopup from './components/KeyPopup';
 import Firefly from './components/Firefly';
 import { parseM3U } from './utils/m3uParser';
 import { keepPlayableStreams, readPlayableCache, writePlayableCache } from './utils/streamCheck';
-import { readPlayerKeys, writePlayerKeys } from './utils/playerKeys';
+import { keyLabel, readPlayerKeys, writePlayerKeys } from './utils/playerKeys';
+import { allowYouTubeAccount } from './utils/youtubeAccount';
 import useSpatialNavigation from './hooks/useSpatialNavigation';
 import { Play, Star } from 'lucide-react';
 import Tilt from 'react-parallax-tilt';
@@ -29,20 +31,20 @@ const ChannelGrid = ({ channels, onSelectChannel, searchQuery, favorites, toggle
     return matchesSearch && matchesFavorite && matchesType;
   });
 
-  let categoryText = `All Channels (${filteredChannels.length})`;
+  let categoryText = `All the shows (${filteredChannels.length})`;
   let categoryColor = '#FFCC00';
 
   if (showFavoritesOnly) {
-    categoryText = `⭐ My Favorites (${filteredChannels.length})`;
+    categoryText = `⭐ Star shows (${filteredChannels.length})`;
     categoryColor = '#FFD700';
   } else if (searchQuery) {
-    categoryText = `Search: "${searchQuery}" (${filteredChannels.length})`;
+    categoryText = `Looking for "${searchQuery}" (${filteredChannels.length})`;
     categoryColor = 'var(--neon-blue)';
   } else if (contentType === 'live') {
-    categoryText = `🔴 Live (${filteredChannels.length})`;
+    categoryText = `🔴 On now (${filteredChannels.length})`;
     categoryColor = '#FF3B30';
   } else if (contentType === 'series') {
-    categoryText = `🟢 Series (${filteredChannels.length})`;
+    categoryText = `🟢 Shows (${filteredChannels.length})`;
     categoryColor = '#34C759';
   }
 
@@ -90,7 +92,7 @@ const ChannelGrid = ({ channels, onSelectChannel, searchQuery, favorites, toggle
                 e.stopPropagation();
                 toggleFavorite(channel.id);
               }}
-              title={favorites.includes(channel.id) ? "Remove from Favorites" : "Add to Favorites"}
+              title={favorites.includes(channel.id) ? "Take the star off" : "Give this show a star"}
             >
               <Star
                 size={20}
@@ -101,10 +103,16 @@ const ChannelGrid = ({ channels, onSelectChannel, searchQuery, favorites, toggle
           </Tilt>
         ))}
       </div>
-      {showFavoritesOnly && filteredChannels.length === 0 && (
-        <div style={{ textAlign: 'center', color: 'gray', marginTop: '100px' }}>
-          <Star size={64} style={{ marginBottom: '20px', opacity: 0.3 }} />
-          <p style={{ fontSize: '20px' }}>No favorites yet! Click the star on any show to add it here.</p>
+      {filteredChannels.length === 0 && showFavoritesOnly && (
+        <div className="kids-note">
+          <h3>No star shows yet!</h3>
+          <p>Tap the little star on a show you love. It will wait for you here.</p>
+        </div>
+      )}
+      {filteredChannels.length === 0 && !showFavoritesOnly && searchQuery && (
+        <div className="kids-note">
+          <h3>Hmm, nothing called that.</h3>
+          <p>Try another word, like Mickey, Bheem, or Pooh.</p>
         </div>
       )}
     </div>
@@ -115,7 +123,7 @@ const ContinueWatching = ({ history, onSelectChannel }) => {
   if (!history.length) return null;
   return (
     <div className="cw-section">
-      <h2 className="category-title" style={{ color: '#00e1ff' }}>▶ Continue Watching</h2>
+      <h2 className="category-title" style={{ color: '#00e1ff' }}>▶ Keep watching</h2>
       <div className="cw-row">
         {history.map((ch) => (
           <button
@@ -151,6 +159,7 @@ function App() {
   });
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [showKeyPopup, setShowKeyPopup] = useState(false);
   const [contentType, setContentType] = useState('all'); // 'all', 'live'
   const [hoveredLogo, setHoveredLogo] = useState(null);
   const [checkingLive, setCheckingLive] = useState(false);
@@ -162,13 +171,16 @@ function App() {
   });
 
   const handleSelectChannel = (ch) => {
-    setSelectedChannel(ch);
-    setWatchHistory(prev => {
-      const deduped = prev.filter(c => c.id !== ch.id);
-      const updated = [ch, ...deduped].slice(0, 5);
-      localStorage.setItem('shb_watch_history', JSON.stringify(updated));
-      return updated;
-    });
+    const open = () => {
+      setSelectedChannel(ch);
+      setWatchHistory(prev => {
+        const deduped = prev.filter(c => c.id !== ch.id);
+        const updated = [ch, ...deduped].slice(0, 5);
+        localStorage.setItem('shb_watch_history', JSON.stringify(updated));
+        return updated;
+      });
+    };
+    allowYouTubeAccount(ch.url).then(open);
   };
 
   useEffect(() => {
@@ -365,6 +377,20 @@ function App() {
           logo: 'krishna-balram-logo.jpg',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/FaaJ4zkFjk8?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-tenali-en',
+          name: 'Tenali Raman English',
+          logo: 'tenali-raman-english-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLl9G5KCyTk0eJKZvtK8pp3UAD7X4kNKrn&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
+        },
+        {
+          id: 'yt-tenali-hi',
+          name: 'Tenali Raman Hindi',
+          logo: 'tenali-raman-hindi-logo.jpg',
+          category: 'YouTube Series',
+          url: 'https://www.youtube.com/embed/videoseries?list=PLOLaDlkDEpeD8A00Ep5pXdi4Dx76hX4vJ&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         }
       ];
 
@@ -399,7 +425,14 @@ function App() {
   return (
     <>
       <Firefly />
-      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+      {showSplash && <SplashScreen onComplete={() => { setShowSplash(false); setShowKeyPopup(true); }} />}
+      {showKeyPopup && (
+        <KeyPopup
+          exitLabel={keyLabel(playerKeys.exit)}
+          fullscreenLabel={keyLabel(playerKeys.fullscreen)}
+          onClose={() => setShowKeyPopup(false)}
+        />
+      )}
       <div className="app-container">
         <div className="main-content">
           <div
@@ -427,7 +460,7 @@ function App() {
             {loading ? (
               <div className="loading-overlay" style={{ background: 'transparent' }}>
                 <div className="spinner"></div>
-                <div className="loading-text">Loading Channels...</div>
+                <div className="loading-text">Getting the shows ready...</div>
               </div>
             ) : selectedChannel ? (
               <Player
@@ -450,7 +483,7 @@ function App() {
               <>
                 {checkingLive && (
                   <p style={{ textAlign: 'center', color: '#b7f4ff', margin: '12px 0 0', fontWeight: 700 }}>
-                    Checking which live channels are on...
+                    Looking for shows that are on right now...
                   </p>
                 )}
                 <ContinueWatching history={watchHistory} onSelectChannel={handleSelectChannel} />

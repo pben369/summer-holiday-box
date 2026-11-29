@@ -281,7 +281,8 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
                     src={youtubeSrc}
                     title="YouTube video player"
                     frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; storage-access; fullscreen"
+                    referrerPolicy="strict-origin-when-cross-origin"
                     allowFullScreen
                     style={{ ...styles.video, pointerEvents: showControls ? 'auto' : 'none' }}
                 ></iframe>
@@ -297,14 +298,14 @@ const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' 
 
             {playbackError && (
                 <div className="loading-overlay">
-                    <div className="loading-text">This channel is offline. Go back and pick another.</div>
+                    <div className="loading-text">This show is taking a nap. Press {keyLabel(exitKey)} to pick another one.</div>
                 </div>
             )}
 
             {!isYouTube && !playbackError && (isBuffering || !streamUrl) && (
                 <div className="loading-overlay">
                     <div className="spinner"></div>
-                    <div className="loading-text">Tuning in...</div>
+                    <div className="loading-text">The show is starting...</div>
                 </div>
             )}
         </div>
