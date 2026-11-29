@@ -1,7 +1,7 @@
 import React from 'react';
-import { Search, Star } from 'lucide-react';
+import { Search, Settings, Star } from 'lucide-react';
 
-const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavoritesOnly, contentType, setContentType }) => {
+const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavoritesOnly, contentType, setContentType, showSettings, onOpenSettings }) => {
     return (
         <div className="topbar">
             <h1 className="topbar-title rainbow-glow">Summer Holiday Box</h1>
@@ -47,6 +47,18 @@ const Topbar = ({ searchQuery, setSearchQuery, showFavoritesOnly, setShowFavorit
             </div>
 
             <div className="topbar-actions">
+                <button
+                    className="focusable topbar-icon-btn"
+                    style={{
+                        background: showSettings ? 'rgba(0, 225, 255, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                        borderColor: showSettings ? '#00e1ff' : 'rgba(255, 255, 255, 0.1)'
+                    }}
+                    onClick={onOpenSettings}
+                    title="Player key settings"
+                >
+                    <Settings size={22} color={showSettings ? '#00e1ff' : 'white'} />
+                </button>
+
                 <button
                     className="focusable topbar-icon-btn"
                     style={{

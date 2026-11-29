@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import './App.css';
 import Topbar from './components/Topbar';
 import Player from './components/Player';
+import Settings from './components/Settings';
 import SplashScreen from './components/SplashScreen';
 import Firefly from './components/Firefly';
 import { parseM3U } from './utils/m3uParser';
-import { keepPlayableStreams } from './utils/streamCheck';
+import { keepPlayableStreams, readPlayableCache, writePlayableCache } from './utils/streamCheck';
+import { readPlayerKeys, writePlayerKeys } from './utils/playerKeys';
 import useSpatialNavigation from './hooks/useSpatialNavigation';
 import { Play, Star } from 'lucide-react';
 import Tilt from 'react-parallax-tilt';
@@ -152,6 +154,8 @@ function App() {
   const [contentType, setContentType] = useState('all'); // 'all', 'live'
   const [hoveredLogo, setHoveredLogo] = useState(null);
   const [checkingLive, setCheckingLive] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [playerKeys, setPlayerKeys] = useState(readPlayerKeys);
   const [watchHistory, setWatchHistory] = useState(() => {
     const saved = localStorage.getItem('shb_watch_history');
     return saved ? JSON.parse(saved) : [];
@@ -196,7 +200,7 @@ function App() {
         },
         {
           id: 'yt-pooh',
-          name: 'The New Adventures of Winnie the Pooh',
+          name: 'Winnie the Pooh Episodes',
           logo: 'Winnie-the-pooh-logo.png',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/videoseries?list=PLK4Lvw59uq_-1om0c83tCLEd9XaXv0kCJ&autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
@@ -266,7 +270,7 @@ function App() {
         },
         {
           id: 'yt-winnie-pooh-adv',
-          name: 'The New Adventures of Winnie the Pooh',
+          name: 'Live - Winnie the Pooh',
           logo: 'winnie-pooh-adv-logo.png',
           category: 'YouTube Live',
           url: 'https://www.youtube.com/embed/Yt5I8Fd91NQ?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
@@ -350,29 +354,41 @@ function App() {
         },
         {
           id: 'yt-ben10',
-          name: 'Ben 10',
+          name: 'Ben 10: Kevin 11',
           logo: 'ben-10-logo.jpg',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/G41y4cjCwCA?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         },
         {
           id: 'yt-krishna',
-          name: 'Krishna Balram',
+          name: 'Krishna Balram: Vrindavan ke Rakshak',
           logo: 'krishna-balram-logo.jpg',
           category: 'YouTube Series',
           url: 'https://www.youtube.com/embed/FaaJ4zkFjk8?autoplay=1&controls=1&modestbranding=1&rel=0&fs=0',
         }
       ];
 
-      setChannels(youtubePlaylists);
+      const cachedLive = readPlayableCache();
+      setChannels(cachedLive.length ? [...youtubePlaylists, ...cachedLive] : youtubePlaylists);
       setLoading(false);
-      setCheckingLive(true);
+      // A saved list is already on screen, so the new check stays quiet.
+      setCheckingLive(cachedLive.length === 0);
 
-      await keepPlayableStreams(data, (playable) => {
-        if (!cancelled) setChannels([...youtubePlaylists, ...playable]);
-      });
+      if (!data.length && cachedLive.length) return;
 
-      if (!cancelled) setCheckingLive(false);
+      const playable = await keepPlayableStreams(
+        data,
+        cachedLive.length
+          ? undefined
+          : (found) => {
+              if (!cancelled) setChannels([...youtubePlaylists, ...found]);
+            }
+      );
+
+      if (cancelled) return;
+      writePlayableCache(playable);
+      setChannels([...youtubePlaylists, ...playable]);
+      setCheckingLive(false);
     };
     loadChannels();
     return () => {
@@ -400,7 +416,11 @@ function App() {
             setShowFavoritesOnly={setShowFavoritesOnly}
             contentType={contentType}
             setContentType={setContentType}
-
+            showSettings={showSettings}
+            onOpenSettings={() => {
+              setSelectedChannel(null);
+              setShowSettings(true);
+            }}
           />
 
           <div className="content-area">
@@ -410,7 +430,22 @@ function App() {
                 <div className="loading-text">Loading Channels...</div>
               </div>
             ) : selectedChannel ? (
-              <Player streamUrl={selectedChannel.url} onBack={() => setSelectedChannel(null)} />
+              <Player
+                key={selectedChannel.id}
+                streamUrl={selectedChannel.url}
+                onBack={() => setSelectedChannel(null)}
+                exitKey={playerKeys.exit}
+                fullscreenKey={playerKeys.fullscreen}
+              />
+            ) : showSettings ? (
+              <Settings
+                keys={playerKeys}
+                onChange={(next) => {
+                  setPlayerKeys(next);
+                  writePlayerKeys(next);
+                }}
+                onBack={() => setShowSettings(false)}
+              />
             ) : (
               <>
                 {checkingLive && (

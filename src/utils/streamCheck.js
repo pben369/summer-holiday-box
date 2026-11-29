@@ -68,3 +68,48 @@ export const keepPlayableStreams = async (channels, onFound) => {
     await Promise.all(Array.from({ length: workers }, () => worker()));
     return playable;
 };
+
+const LIVE_CACHE_KEY = 'shb_playable_live';
+
+const asLiveChannel = (channel) => {
+    if (!channel || typeof channel !== 'object') return null;
+    const url = typeof channel.url === 'string' ? channel.url : '';
+    const name = typeof channel.name === 'string' ? channel.name.trim() : '';
+    if (!name || !/^https?:\/\//i.test(url)) return null;
+    if (url.includes('youtube.com') || url.includes('youtu.be')) return null;
+    if (pageIsHttps() && url.startsWith('http:')) return null;
+
+    return {
+        id: typeof channel.id === 'string' && channel.id ? channel.id : url,
+        name,
+        logo: typeof channel.logo === 'string' ? channel.logo : '',
+        category: typeof channel.category === 'string' ? channel.category : 'Kids',
+        url,
+    };
+};
+
+// The last live channels that actually played. The next visit can show these
+// immediately while a fresh check runs behind them.
+export const readPlayableCache = () => {
+    try {
+        const raw = localStorage.getItem(LIVE_CACHE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed?.channels) ? parsed.channels : [];
+        return list.map(asLiveChannel).filter(Boolean);
+    } catch {
+        return [];
+    }
+};
+
+export const writePlayableCache = (channels) => {
+    try {
+        const list = (Array.isArray(channels) ? channels : []).map(asLiveChannel).filter(Boolean);
+        localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify({
+            savedAt: Date.now(),
+            channels: list,
+        }));
+    } catch {
+        return;
+    }
+};

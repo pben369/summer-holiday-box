@@ -1,24 +1,68 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Hls from 'hls.js';
 import { Power, Maximize, Minimize } from 'lucide-react';
+import { keyLabel } from '../utils/playerKeys';
 
-const Player = ({ streamUrl, onBack }) => {
+let youtubeApiPromise;
+
+const loadYouTubeIframeApi = () => {
+    if (window.YT?.Player) return Promise.resolve(window.YT);
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise((resolve) => {
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            if (typeof previous === 'function') previous();
+            resolve(window.YT);
+        };
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(script);
+    });
+    return youtubeApiPromise;
+};
+
+const withYouTubeJsApi = (url) => {
+    try {
+        const parsed = new URL(url);
+        parsed.searchParams.set('enablejsapi', '1');
+        parsed.searchParams.set('origin', window.location.origin);
+        return parsed.toString();
+    } catch {
+        return url;
+    }
+};
+
+// 100 removed or private, 101 and 150 blocked from other websites.
+const youtubeIsUnavailable = (code) => code === 100 || code === 101 || code === 150;
+
+const Player = ({ streamUrl, onBack, exitKey = 'Escape', fullscreenKey = 'KeyF' }) => {
     const videoRef = useRef(null);
     const wrapperRef = useRef(null);
+    const youtubeRef = useRef(null);
+    const youtubePlayerRef = useRef(null);
     const controlsTimerRef = useRef(null);
+    const pointerRef = useRef(null);
     const [isBuffering, setIsBuffering] = useState(true);
     const [playbackError, setPlaybackError] = useState(false);
     const [showControls, setShowControls] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
-    // Show controls then auto-hide after 3s
     const showControlsTemporarily = () => {
         setShowControls(true);
         clearTimeout(controlsTimerRef.current);
         controlsTimerRef.current = setTimeout(() => setShowControls(false), 3000);
     };
 
-    // Cleanup timer on unmount
+    // The player opens under the pointer, so the first event is not a hover.
+    const revealControls = (event) => {
+        const previous = pointerRef.current;
+        const next = { x: event.clientX, y: event.clientY };
+        pointerRef.current = next;
+        if (!previous) return;
+        if (Math.abs(next.x - previous.x) + Math.abs(next.y - previous.y) < 2) return;
+        setShowControls(true);
+    };
+
     useEffect(() => () => clearTimeout(controlsTimerRef.current), []);
 
     const toggleFullscreen = async () => {
@@ -63,6 +107,7 @@ const Player = ({ streamUrl, onBack }) => {
 
     useEffect(() => {
         let hls;
+        let disposed = false;
         const video = videoRef.current;
 
         const handleWaiting = () => setIsBuffering(true);
@@ -91,24 +136,24 @@ const Player = ({ streamUrl, onBack }) => {
                 let triedRecovery = false;
                 // Add robust error handling to attempt recovery from blank screens/stalls
                 hls.on(Hls.Events.ERROR, (event, data) => {
-                    if (data.fatal) {
-                        if (!triedRecovery && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-                            triedRecovery = true;
-                            console.warn('Network error, trying to recover...', data);
-                            hls.startLoad();
-                            return;
-                        }
-                        if (!triedRecovery && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-                            triedRecovery = true;
-                            console.warn('Media error (often causes black screens), trying to recover...', data);
-                            hls.recoverMediaError();
-                            return;
-                        }
-                        console.error('Fatal unrecoverable HLS error:', data);
-                        setPlaybackError(true);
-                        setIsBuffering(false);
-                        hls.destroy();
+                    if (disposed || !data.fatal) return;
+                    if (!triedRecovery && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                        triedRecovery = true;
+                        console.warn('Network error, trying to recover...', data);
+                        hls.startLoad();
+                        return;
                     }
+                    if (!triedRecovery && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                        triedRecovery = true;
+                        console.warn('Media error (often causes black screens), trying to recover...', data);
+                        hls.recoverMediaError();
+                        return;
+                    }
+                    console.error('Fatal unrecoverable HLS error:', data);
+                    disposed = true;
+                    setPlaybackError(true);
+                    setIsBuffering(false);
+                    hls.destroy();
                 });
             }
             else if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -121,6 +166,7 @@ const Player = ({ streamUrl, onBack }) => {
         }
 
         return () => {
+            disposed = true;
             if (hls) {
                 hls.destroy();
             }
@@ -133,25 +179,67 @@ const Player = ({ streamUrl, onBack }) => {
     }, [streamUrl]);
 
     useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape' || e.key === 'Backspace') {
-                e.preventDefault();
-                onBack();
+        const isYouTube = streamUrl?.includes('youtube.com/embed');
+        const iframe = youtubeRef.current;
+        if (!isYouTube || !iframe) return undefined;
+
+        let cancelled = false;
+
+        loadYouTubeIframeApi().then((YT) => {
+            if (cancelled || !youtubeRef.current || !YT?.Player) return;
+            youtubePlayerRef.current = new YT.Player(youtubeRef.current, {
+                events: {
+                    onError: (event) => {
+                        if (!cancelled && youtubeIsUnavailable(event?.data)) setPlaybackError(true);
+                    },
+                },
+            });
+        }).catch((error) => {
+            console.warn('YouTube player API failed', error);
+        });
+
+        return () => {
+            cancelled = true;
+            const player = youtubePlayerRef.current;
+            youtubePlayerRef.current = null;
+            if (player && typeof player.destroy === 'function') {
+                try {
+                    player.destroy();
+                } catch (error) {
+                    console.warn('YouTube player cleanup failed', error);
+                }
             }
         };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onBack]);
+    }, [streamUrl]);
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.code === exitKey) {
+                e.preventDefault();
+                onBack();
+                return;
+            }
+            if (e.code === fullscreenKey && !e.repeat) {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown, true);
+        return () => window.removeEventListener('keydown', handleKeyDown, true);
+    }, [onBack, toggleFullscreen, exitKey, fullscreenKey]);
 
     const isYouTube = streamUrl?.includes('youtube.com/embed');
+    const youtubeSrc = isYouTube ? withYouTubeJsApi(streamUrl) : '';
 
     return (
         <div
             ref={wrapperRef}
             className="player-wrapper"
-            onMouseEnter={() => setShowControls(true)}
-            onMouseLeave={() => setShowControls(false)}
-            onMouseMove={() => setShowControls(true)}
+            onMouseLeave={() => {
+                pointerRef.current = null;
+                setShowControls(false);
+            }}
+            onMouseMove={revealControls}
         >
             <button
                 className="player-back-btn focusable"
@@ -162,7 +250,7 @@ const Player = ({ streamUrl, onBack }) => {
                 onClick={onBack}
                 onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); onBack(); }}
                 autoFocus
-                title="Exit Playing Video"
+                title={`Exit (${keyLabel(exitKey)})`}
             >
                 <Power size={14} color="white" />
             </button>
@@ -175,27 +263,27 @@ const Player = ({ streamUrl, onBack }) => {
                 }}
                 onClick={toggleFullscreen}
                 onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); toggleFullscreen(); }}
-                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                title={isFullscreen ? `Exit fullscreen (${keyLabel(fullscreenKey)})` : `Fullscreen (${keyLabel(fullscreenKey)})`}
             >
                 {isFullscreen
                     ? <Minimize size={14} color="white" />
                     : <Maximize size={14} color="white" />}
             </button>
 
-            {/* Transparent edge strips — capture taps on mobile without blocking the video centre */}
-            <div className="player-edge-zone player-edge-zone--left"  onTouchStart={showControlsTemporarily} />
+            <div className="player-edge-zone player-edge-zone--left" onTouchStart={showControlsTemporarily} />
             <div className="player-edge-zone player-edge-zone--right" onTouchStart={showControlsTemporarily} />
 
             {isYouTube ? (
                 <iframe
+                    ref={youtubeRef}
                     width="100%"
                     height="100%"
-                    src={streamUrl}
+                    src={youtubeSrc}
                     title="YouTube video player"
                     frameBorder="0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
-                    style={styles.video}
+                    style={{ ...styles.video, pointerEvents: showControls ? 'auto' : 'none' }}
                 ></iframe>
             ) : streamUrl ? (
                 <video
@@ -207,7 +295,7 @@ const Player = ({ streamUrl, onBack }) => {
                 />
             ) : null}
 
-            {!isYouTube && playbackError && (
+            {playbackError && (
                 <div className="loading-overlay">
                     <div className="loading-text">This channel is offline. Go back and pick another.</div>
                 </div>
